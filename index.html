@@ -1,0 +1,148 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AutoLab Premium</title>
+<style>
+:root{--bg:#080510;--card:#131024;--text:#fff;--a:#8b5cf6;--b:#d946ef}
+body[data-theme=light]{--bg:#f5f7fb;--card:#fff;--text:#111;--a:#2563eb;--b:#06b6d4}
+body[data-theme=dark]{--bg:#0b1020;--card:#151b2f;--text:#fff;--a:#3b82f6;--b:#22d3ee}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,Arial,sans-serif;background:var(--bg);color:var(--text)}
+header{padding:18px 30px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:rgba(0,0,0,.15);backdrop-filter:blur(12px)}
+.hero{padding:40px;display:grid;grid-template-columns:1.1fr .9fr;gap:30px}
+.card{background:var(--card);border-radius:24px;padding:24px}
+h1{font-size:52px;margin:0 0 10px}
+img{width:100%;height:520px;object-fit:cover;border-radius:24px}
+.selector{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+select,input,textarea,button{width:100%;padding:14px;border-radius:14px;border:none}
+button{background:linear-gradient(135deg,var(--a),var(--b));color:#fff;font-weight:700;cursor:pointer}
+.services,.reviews{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}
+.service,.review{background:rgba(255,255,255,.05);padding:16px;border-radius:18px}
+.active{outline:2px solid var(--a)}
+.theme button{width:auto}
+.chatbtn{position:fixed;right:20px;bottom:20px;width:65px;height:65px;border-radius:50%}
+.chat{display:none;position:fixed;right:20px;bottom:95px;width:320px;background:var(--card);padding:15px;border-radius:20px}
+.status{margin-top:10px}
+@media(max-width:900px){.hero{grid-template-columns:1fr} h1{font-size:38px}}
+</style>
+</head>
+<body data-theme="abyss">
+<header>
+<h2>AUTOLAB PREMIUM</h2>
+<div class="theme">
+<button onclick="theme('light')">☀</button>
+<button onclick="theme('dark')">🌙</button>
+<button onclick="theme('abyss')">🟣</button>
+</div>
+</header>
+
+<section class="hero">
+<div>
+<h1>Подбор услуг для любого автомобиля</h1>
+<div class="card">
+<div class="selector">
+<select id="brand"></select>
+<select id="model"><option>Сначала выберите марку</option></select>
+</div>
+<div id="services" class="services" style="margin-top:15px"></div>
+</div>
+</div>
+<div>
+<img id="hero" src="https://images.unsplash.com/photo-1503376780353-7e6692767b70?q=80&w=1200&auto=format&fit=crop">
+</div>
+</section>
+
+<section class="card" style="margin:20px">
+<h2>Запись</h2>
+<div id="selected">Услуга не выбрана</div>
+<input id="name" placeholder="Имя">
+<input id="phone" placeholder="Телефон">
+<input id="email" placeholder="Email">
+<textarea id="comment" placeholder="Комментарий"></textarea>
+<button onclick="sendLead()">Отправить заявку</button>
+<div id="status" class="status"></div>
+</section>
+
+<section class="card" style="margin:20px">
+<h2>Отзывы</h2>
+<div class="reviews">
+<div class="review">★★★★★<br>BMW X5 обслужили за день.</div>
+<div class="review">★★★★★<br>Отличный сервис и цены.</div>
+<div class="review">★★★★★<br>Постоянно обслуживаю Tesla.</div>
+</div>
+</section>
+
+<button class="chatbtn" onclick="toggleChat()">💬</button>
+<div class="chat" id="chat">
+<div>Здравствуйте! Чем помочь?</div>
+<input id="msg" placeholder="Сообщение">
+<button onclick="reply()">Отправить</button>
+<div id="chatlog"></div>
+</div>
+
+<script>
+const API="https://script.google.com/macros/s/AKfycbz71AwIw9_2fMTVzlgaMyLcRojWEBDBoVHCAcNXa2jy5Z9r9t0iCHESHlTD7bXygkuF/exec";
+
+const cars={
+BMW:["X1","X3","X5","X6","M2","M3","M4","M5"],
+Audi:["A3","A4","A6","A8","Q3","Q5","Q7","RS6"],
+Mercedes:["A","C","E","S","GLA","GLC","GLE","GLS"],
+Volkswagen:["Golf","Passat","Polo","Tiguan","Touareg"],
+Toyota:["Corolla","Camry","RAV4","Yaris","Land Cruiser"],
+Honda:["Civic","Accord","CR-V","HR-V"],
+Mazda:["3","6","CX-5","CX-60"],
+Tesla:["Model 3","Model S","Model X","Model Y"],
+Skoda:["Fabia","Octavia","Superb","Kodiaq"],
+Volvo:["S60","S90","XC40","XC60","XC90"],
+Porsche:["Macan","Cayenne","Panamera","911"],
+Lexus:["IS","ES","RX","NX"]
+};
+
+const services=[["Замена масла","89€"],["Диагностика","39€"],["ТО","149€"],["Тормоза","199€"],["Подвеска","249€"],["Чип-тюнинг","399€"]];
+
+let selectedService="";
+const brand=document.getElementById('brand');
+const model=document.getElementById('model');
+
+brand.innerHTML='<option value="">Марка</option>'+Object.keys(cars).map(x=>`<option>${x}</option>`).join('');
+
+brand.onchange=()=>{
+model.innerHTML='<option value="">Модель</option>'+cars[brand.value].map(m=>`<option>${m}</option>`).join('');
+renderServices();
+};
+
+model.onchange=renderServices;
+
+function renderServices(){
+if(!model.value)return;
+servicesBox=document.getElementById('services');
+servicesBox.innerHTML=services.map(s=>`<div class="service"><h3>${s[0]}</h3><p>${s[1]}</p><button onclick="pick(this,'${s[0]}')">Выбрать</button></div>`).join('');
+}
+
+function pick(btn,name){
+document.querySelectorAll('.service').forEach(x=>x.classList.remove('active'));
+btn.parentElement.classList.add('active');
+selectedService=name;
+selected.innerHTML=`${brand.value} → ${model.value} → ${name}`;
+}
+
+async function sendLead(){
+const lead={brand:brand.value,model:model.value,service:selectedService,name:name.value,phone:phone.value,email:email.value,comment:comment.value};
+if(!lead.brand||!lead.model||!lead.service||!lead.name||!lead.phone){status.innerText='Заполните поля';return;}
+status.innerText='Отправка...';
+try{
+await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(lead)});
+status.innerText='Заявка отправлена';
+}catch(e){status.innerText='Ошибка отправки';}
+}
+
+function theme(t){document.body.dataset.theme=t;localStorage.theme=t}
+if(localStorage.theme)document.body.dataset.theme=localStorage.theme;
+
+function toggleChat(){chat.style.display=chat.style.display==='block'?'none':'block'}
+function reply(){chatlog.innerHTML+='<p>Менеджер свяжется с вами.</p>'}
+</script>
+</body>
+</html>
